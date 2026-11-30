@@ -24,7 +24,7 @@ spec:
           containers:
             - name: timeline-health
               # TODO: Update with actual image registry path
-              image: ghcr.io/five-borough-fedi-project/masto.nyc-docean/timeline-health:c8134bac6a5226d42e93e6ae03d492ef4c804c39
+              image: ghcr.io/five-borough-fedi-project/masto.nyc-docean/timeline-health:201194c9bd0c384cb99af226ed88d0f6bd1cfde8
               imagePullPolicy: IfNotPresent
               resources:
                 requests:
