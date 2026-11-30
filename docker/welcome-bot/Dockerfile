@@ -3,7 +3,7 @@
 # which let the two drift and once paired pydantic 2.14.1 with the pydantic-core
 # that 2.13.5 pins, so the image would not build. Exporting here means the
 # resolver's answer is what gets installed.
-FROM python:3.15@sha256:46837ed3105db0029b6d656816185c6258e3b39690532fb782428e0a5fd76182 AS requirements
+FROM python:3.15@sha256:e4bc83a3314d078d651f06c8440e9a03ba892ee2f6577437f174abd8731fb343 AS requirements
 
 RUN pip install --no-cache-dir poetry==2.5.1 poetry-plugin-export==1.10.1
 
@@ -13,7 +13,7 @@ COPY ./pyproject.toml ./poetry.lock /src/
 
 RUN poetry export --without-hashes --only main -o requirements.txt
 
-FROM python:3.15@sha256:46837ed3105db0029b6d656816185c6258e3b39690532fb782428e0a5fd76182
+FROM python:3.15@sha256:e4bc83a3314d078d651f06c8440e9a03ba892ee2f6577437f174abd8731fb343
 
 WORKDIR /code
 
