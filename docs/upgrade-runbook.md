@@ -78,6 +78,49 @@ Use the manual path in three cases: the workflow says `long`; it says
 `unknown` and the release notes leave you unsure; or the migration-status check
 is red. Flux handles `migrations` on its own, which is what the ordering is for.
 
+## v4.7.x to v5.0.0: hold migrate-post
+
+v5.0.0 adds 18 pre-deployment and 2 post-deployment migrations. The Flux
+ordering runs them, with no drain. One step needs holding back:
+post-deployment `RemovePrivateKeyFromAccounts` drops `accounts.private_key`,
+and that cannot be undone.
+
+v4.7.x does not list `private_key` in `ignored_columns`, and with
+`load_defaults 8.1` every INSERT names every column Rails has cached. So a
+v4.7.x pod still running when the column goes cannot create accounts. Flux
+leaves that window open: `apps` has `wait: false`, so `migrate-post` starts
+as soon as do-production's manifests are applied, before the pods have
+rolled, and `large` rolls on its own schedule because Flux cannot depend on
+another cluster.
+
+Hold `migrate-post` until no v4.7.x pods remain:
+
+```sh
+flux --context=do suspend kustomization migrate-post     # before merging
+# merge: Flux runs migrate-pre, then rolls do-production
+flux --context=lab reconcile kustomization apps --with-source
+kubectl --context=do  -n mastodon get pods -l app.kubernetes.io/name=mastodon \
+  -o custom-columns=NAME:.metadata.name,IMAGE:.spec.containers[0].image
+kubectl --context=lab -n mastodon get pods -l app.kubernetes.io/name=mastodon \
+  -o custom-columns=NAME:.metadata.name,IMAGE:.spec.containers[0].image
+flux --context=do resume kustomization migrate-post      # runs the 2 post migrations
+```
+
+Before merging, confirm 4.7.x's `MigrateLocalAccountKeypairs` moved every local
+key into `keypairs`. This must return 0:
+
+```sql
+SELECT count(*) FROM accounts WHERE domain IS NULL AND private_key IS NOT NULL;
+```
+
+If it does not, stop and `\copy` those rows out before going further.
+
+The keys in `keypairs` are encrypted with the `ACTIVE_RECORD_ENCRYPTION_*`
+secrets, so a database backup cannot be restored without them. Confirm the
+SOPS-encrypted secrets are intact alongside the `pg_dump`.
+
+v5.0.0 also includes v4.7.7's security fix, so skip v4.7.7.
+
 ## Before the window
 
 1. **Check the migration backlog.** Post-deployment migrations went unapplied
