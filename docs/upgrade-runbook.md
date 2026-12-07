@@ -78,19 +78,35 @@ Use the manual path in three cases: the workflow says `long`; it says
 `unknown` and the release notes leave you unsure; or the migration-status check
 is red. Flux handles `migrations` on its own, which is what the ordering is for.
 
-## v4.7.x to v5.0.0: use the manual path
+## v4.7.x to v5.0.0: hold migrate-post
 
-v5.0.0 adds 18 pre-deployment and 2 post-deployment migrations. Most create
-small tables, but post-deployment `RemovePrivateKeyFromAccounts` drops
-`accounts.private_key`, and that cannot be undone.
+v5.0.0 adds 18 pre-deployment and 2 post-deployment migrations. The Flux
+ordering runs them, with no drain. One step needs holding back:
+post-deployment `RemovePrivateKeyFromAccounts` drops `accounts.private_key`,
+and that cannot be undone.
 
-The routine path is unsafe for it. v4.7.x does not list `private_key` in
-`ignored_columns`, so a v4.7.x process still running when the column goes
-fails its account writes until it restarts. Flux can let that happen: `apps`
-has `wait: false`, so `migrate-post` can start while do-production is still
-rolling, and `large` reconciles on its own schedule. Drain both clusters.
+v4.7.x does not list `private_key` in `ignored_columns`, and with
+`load_defaults 8.1` every INSERT names every column Rails has cached. So a
+v4.7.x pod still running when the column goes cannot create accounts. Flux
+leaves that window open: `apps` has `wait: false`, so `migrate-post` starts
+as soon as do-production's manifests are applied, before the pods have
+rolled, and `large` rolls on its own schedule because Flux cannot depend on
+another cluster.
 
-Before draining, confirm 4.7.x's `MigrateLocalAccountKeypairs` moved every local
+Hold `migrate-post` until no v4.7.x pods remain:
+
+```sh
+flux --context=do suspend kustomization migrate-post     # before merging
+# merge: Flux runs migrate-pre, then rolls do-production
+flux --context=lab reconcile kustomization apps --with-source
+kubectl --context=do  -n mastodon get pods -l app.kubernetes.io/name=mastodon \
+  -o custom-columns=NAME:.metadata.name,IMAGE:.spec.containers[0].image
+kubectl --context=lab -n mastodon get pods -l app.kubernetes.io/name=mastodon \
+  -o custom-columns=NAME:.metadata.name,IMAGE:.spec.containers[0].image
+flux --context=do resume kustomization migrate-post      # runs the 2 post migrations
+```
+
+Before merging, confirm 4.7.x's `MigrateLocalAccountKeypairs` moved every local
 key into `keypairs`. This must return 0:
 
 ```sql
