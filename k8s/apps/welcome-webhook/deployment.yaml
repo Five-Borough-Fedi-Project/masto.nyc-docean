@@ -22,7 +22,7 @@ spec:
             drop: [ALL]
             add: [NET_BIND_SERVICE]
         # TODO: can the image be terraform-ed or put somewhere else, like github?
-        image: ghcr.io/five-borough-fedi-project/masto.nyc-docean/welcome-bot:15aac8c21370288e2655d3184d6040ee4ef0785f
+        image: ghcr.io/five-borough-fedi-project/masto.nyc-docean/welcome-bot:d982bb9ecaece3af75f9e899b9b350270564e1f7
         imagePullPolicy: IfNotPresent
         # Sized from measurement, 2026-09-05: 41Mi and 3m on do-production.
         resources:
