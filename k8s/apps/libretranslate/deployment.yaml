@@ -29,7 +29,7 @@ spec:
           allowPrivilegeEscalation: false
           capabilities:
             drop: [ALL]
-        image: docker.io/libretranslate/libretranslate:v1.10.0@sha256:6cf78d417741c979a12ba4f9731284b1e66066dc090c8c810174a442e0926ba2
+        image: docker.io/libretranslate/libretranslate:v1.11.0@sha256:0fc2e45e252c94adb64046e8f21a6635f860bdeceeff1a15283434a7b7f98c30
         # Sized from measurement, 2026-09-05: 186Mi and 1m on do-production.
         # The limit is deliberately loose because LT_UPDATE_MODELS pulls
         # language models at startup and that is the memory peak, not steady
