@@ -25,6 +25,6 @@ resources:
   - cloudflared
 images:
   - name: ghcr.io/mastodon/mastodon
-    newTag: v5.0.3
+    newTag: v5.0.4
   - name: ghcr.io/mastodon/mastodon-streaming
-    newTag: v5.0.3
+    newTag: v5.0.4
