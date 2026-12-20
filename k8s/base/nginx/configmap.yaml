@@ -43,6 +43,22 @@ data:
       # this so the kubelet has a number of its own to enforce.
       proxy_cache_path /tmp/proxycache levels=1:2 keys_zone=CACHE:10m inactive=7d max_size=1g;
 
+      # Search Console reported "Duplicate without user-selected canonical"
+      # for masto.nyc in November 2026. Mastodon emits no rel=canonical, so a
+      # local profile or post reached with any query string (?page=, ?max_id=,
+      # tracking params on shared links) counts as a separate page. This sends
+      # a self-referencing canonical as a Link header, without the query string.
+      #
+      # Local accounts only: a handle containing a second @ is a remote account
+      # or a remote post, and its canonical home is on the other server. It
+      # changes nothing about who is indexed: Mastodon still sends noindex for
+      # accounts that opted out, and noindex wins over canonical. An empty
+      # value means nginx sends no header at all.
+      map $uri $canonical_link {
+        "~^/@[A-Za-z0-9_][A-Za-z0-9_.-]*(/[0-9]+)?$" "<https://masto.nyc$uri>; rel=\"canonical\"";
+        default "";
+      }
+
       map $http_upgrade $connection_upgrade {
         default upgrade;
         ''      close;
@@ -99,6 +115,7 @@ data:
           proxy_cache_valid 200 7d;
           proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504;
           add_header X-Cached $upstream_cache_status;
+          add_header Link $canonical_link;
           tcp_nodelay on;
           try_files $uri @proxy;
         }
@@ -120,6 +137,7 @@ data:
           proxy_cache_valid 200 7d;
           proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504;
           add_header X-Cached $upstream_cache_status;
+          add_header Link $canonical_link;
 
           tcp_nodelay on;
         }
