@@ -1,7 +1,8 @@
 # mastodon-large, the bare-metal cluster. Apply with --context=lab.
 # Only the mastodon namespace on that cluster is in scope.
 #
-# Runs the web tier and its own tunnel. Everything else, streaming, sidekiq and
+# Runs the web tier, its own tunnel, and a read-only Sidekiq metrics exporter.
+# Everything else, streaming, sidekiq and
 # the cronjobs, stays on do-production.
 #
 # This cluster has memory to spare and is not reliable enough to be the only
@@ -27,6 +28,7 @@ resources:
   - cloudflared.yaml
   - cloudflared-config.yaml
   - pdb-web.yaml
+  - sidekiq-exporter.yaml
 patches:
   - path: patch-web.yaml
     target:
