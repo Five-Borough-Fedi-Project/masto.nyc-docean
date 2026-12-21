@@ -76,6 +76,9 @@ kind: CronJob
 metadata:
   name: sync-blocked-email-domains-watchdog
   namespace: mastodon
+  annotations:
+    # Its script uses ${...} shell expansions; keep Flux substitution off it.
+    kustomize.toolkit.fluxcd.io/substitute: disabled
 spec:
   schedule: 0 9 * * *
   concurrencyPolicy: Forbid

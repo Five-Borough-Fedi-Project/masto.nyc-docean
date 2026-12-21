@@ -30,6 +30,9 @@ kind: CronJob
 metadata:
   name: mastodon-migration-status
   namespace: mastodon
+  annotations:
+    # Its script uses $ shell variables; keep Flux substitution off it.
+    kustomize.toolkit.fluxcd.io/substitute: disabled
   labels:
     app.kubernetes.io/name: mastodon
     app.kubernetes.io/instance: mastodon

@@ -62,6 +62,11 @@ spec:
             port: 5000
           periodSeconds: 30
           timeoutSeconds: 10
+        # Per-cluster tuning (LT_THREADS), generated in each cluster overlay's
+        # kustomization.yaml.
+        envFrom:
+        - configMapRef:
+            name: libretranslate-tuning
         env:
         - name: "LT_HOST"
           value: "0.0.0.0"
@@ -71,12 +76,6 @@ spec:
           value: "true"
         - name: "LT_SSL"
           value: "False"
-        # gunicorn workers, not threads: the image runs `gunicorn --workers
-        # $LT_THREADS` (default 4), and each worker loads its own copy of every
-        # language model it has used. Translation traffic here is light, so one
-        # is enough on do-production; large patches this to 2.
-        - name: "LT_THREADS"
-          value: "1"
         - name: "LT_DISABLE_FILES_TRANSLATION"
           value: "true"
         # English plus New York City's Local Law 30 designated languages:
