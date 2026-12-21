@@ -9,7 +9,9 @@ metadata:
     app.kubernetes.io/name: mastodon
     app.kubernetes.io/instance: mastodon
 spec:
-  replicas: 1
+  # No replicas field: on do-production the HPA in
+  # k8s/clusters/do-production/web-hpa.yaml owns the count, and a value here
+  # would have Flux resetting it. large sets its own count in patch-web.yaml.
   selector:
     matchLabels:
       app.kubernetes.io/name: mastodon
@@ -39,25 +41,23 @@ spec:
             allowPrivilegeEscalation: false
             capabilities:
               drop: [ALL]
-          # No memory limit, on purpose.
+          # do-production's web pod is a warm standby behind the Cloudflare
+          # load balancer, serving only when large fails over. Puma runs in
+          # single mode (WEB_CONCURRENCY=0 below), one process instead of two
+          # forked workers plus a master, which held ~1000Mi while serving
+          # almost nothing.
           #
-          # Puma grows over a long run and drops back on restart: 814Mi here
-          # against 1166Mi and 1189Mi on large, and it has been seen above
-          # 1100Mi on do-production before a restart reclaimed 808Mi. A limit
-          # has to sit above the real peak, and nothing in this cluster has
-          # recorded a peak. The metrics pipeline that could have was
-          # BetterStack's vector, which is being removed, and it shipped logs
-          # rather than retained series anyway.
-          #
-          # A limit guessed too low does not degrade the web tier, it OOMKills
-          # it, which is worse than the unbounded growth it would be guarding
-          # against. Until something here retains history, the protection comes
-          # from the request being honest and from masto-critical putting this
-          # pod last in the eviction order.
+          # Single-mode Rails should boot at about the size of a fresh sidekiq
+          # pod (430-490Mi). The limit leaves room for a failover's growth;
+          # past it the HPA's second pod is the answer, not more memory. Not
+          # yet measured under failover load: revisit after the first one.
+          # large overrides all of this in its patch-web.yaml.
           resources:
             requests:
-              memory: "1024Mi"
+              memory: "640Mi"
               cpu: "200m"
+            limits:
+              memory: "1280Mi"
           image: "ghcr.io/mastodon/mastodon:v4.7.0"
           imagePullPolicy: IfNotPresent
           command:
@@ -72,6 +72,9 @@ spec:
           - secretRef:
               name: mastodon-env-tf
           env:
+            # 0 = Puma single mode (config/puma.rb: workers WEB_CONCURRENCY).
+            - name: "WEB_CONCURRENCY"
+              value: "0"
             - name: "PORT"
               value: "3000"
             - name: "SKIP_EXECUTION"

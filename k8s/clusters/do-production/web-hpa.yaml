@@ -3,7 +3,7 @@
 # failover drives it hard, so there is no ambiguity in between. Uses
 # metrics-server, which this cluster already runs.
 #
-# The Deployment's replicas field is removed in this overlay so Flux and the
+# The base Deployment has no replicas field, so Flux and the
 # HPA do not fight over it. scale_for_upgrade.sh fill restores minReplicas,
 # because an HPA does nothing for a deployment scaled to 0.
 apiVersion: autoscaling/v2
