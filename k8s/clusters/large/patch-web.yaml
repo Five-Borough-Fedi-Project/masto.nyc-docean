@@ -34,17 +34,15 @@ spec:
           # request is chosen for eviction before one sitting below it, so the
           # request was quietly making the web tier a preferred victim. These
           # nodes run at 6 to 11 percent, so the reservation costs nothing.
-          # The base's single-process standby settings are do-production's.
-          # large is the primary, so it keeps Puma's default two workers and
-          # no memory limit: drop both.
+          # The base's standby memory limit is do-production's. large is the
+          # primary and keeps no limit. Its worker count is in web-tuning.
           resources:
             requests:
               memory: "1536Mi"
               cpu: "200m"
             limits: null
-          env:
-            - name: "WEB_CONCURRENCY"
-              $patch: delete
           envFrom:
             - secretRef:
                 name: mastodon-env-secret
+            - configMapRef:
+                name: web-tuning

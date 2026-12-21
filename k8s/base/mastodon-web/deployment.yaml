@@ -43,7 +43,7 @@ spec:
               drop: [ALL]
           # do-production's web pod is a warm standby behind the Cloudflare
           # load balancer, serving only when large fails over. Puma runs in
-          # single mode (WEB_CONCURRENCY=0 below), one process instead of two
+          # single mode (WEB_CONCURRENCY=0, from web-tuning), one process instead of two
           # forked workers plus a master, which held ~1000Mi while serving
           # almost nothing.
           #
@@ -71,10 +71,11 @@ spec:
               name: mastodon-env-secret
           - secretRef:
               name: mastodon-env-tf
+          # Per-cluster tuning (WEB_CONCURRENCY), generated in each cluster
+          # overlay's kustomization.yaml.
+          - configMapRef:
+              name: web-tuning
           env:
-            # 0 = Puma single mode (config/puma.rb: workers WEB_CONCURRENCY).
-            - name: "WEB_CONCURRENCY"
-              value: "0"
             - name: "PORT"
               value: "3000"
             - name: "SKIP_EXECUTION"

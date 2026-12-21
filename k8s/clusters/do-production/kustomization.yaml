@@ -24,6 +24,19 @@ resources:
   - ../../apps/debug
   - cloudflared
   - web-hpa.yaml
+configMapGenerator:
+  # Per-cluster tuning, read by the base deployments through envFrom.
+  # web is a warm standby: Puma single mode, one process (see web-hpa.yaml).
+  # LibreTranslate: gunicorn workers, each loading its own copy of every model
+  # it has used; translation traffic here is light, so one.
+  - name: web-tuning
+    namespace: mastodon
+    literals:
+      - WEB_CONCURRENCY=0
+  - name: libretranslate-tuning
+    namespace: mastodon
+    literals:
+      - LT_THREADS=1
 images:
   - name: ghcr.io/mastodon/mastodon
     newTag: v5.0.4

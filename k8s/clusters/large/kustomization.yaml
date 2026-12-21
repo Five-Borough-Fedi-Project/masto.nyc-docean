@@ -34,10 +34,16 @@ patches:
     target:
       kind: Deployment
       name: mastodon-web
-  - path: patch-libretranslate.yaml
-    target:
-      kind: Deployment
-      name: libretranslate
+configMapGenerator:
+  # Per-cluster tuning, read by the base deployments through envFrom.
+  # large is the primary: Puma's default two workers, and two LibreTranslate
+  # workers (four were OOMKilled at 768Mi on 2026-12-19).
+  - name: web-tuning
+    literals:
+      - WEB_CONCURRENCY=2
+  - name: libretranslate-tuning
+    literals:
+      - LT_THREADS=2
 images:
   - name: ghcr.io/mastodon/mastodon
     newTag: v5.0.4
