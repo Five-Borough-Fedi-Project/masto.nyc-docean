@@ -71,6 +71,14 @@ spec:
           value: "true"
         - name: "LT_SSL"
           value: "False"
+        # gunicorn workers, not threads: the image runs `gunicorn --workers
+        # $LT_THREADS` (default 4), and each worker loads its own copy of every
+        # language model it has used. Translation traffic here is light, so one
+        # is enough on do-production; large patches this to 2.
+        - name: "LT_THREADS"
+          value: "1"
+        - name: "LT_DISABLE_FILES_TRANSLATION"
+          value: "true"
       volumes:
       - name: models
         persistentVolumeClaim:

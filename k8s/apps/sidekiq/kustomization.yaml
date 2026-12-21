@@ -3,5 +3,5 @@ kind: Kustomization
 namespace: mastodon
 resources:
   - bulk.yaml
+  - bulk-extra.yaml
   - realtime.yaml
-  - scheduler.yaml

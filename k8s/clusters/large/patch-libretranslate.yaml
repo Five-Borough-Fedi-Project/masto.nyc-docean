@@ -1,0 +1,15 @@
+# large serves most translation requests, since it serves most web traffic,
+# and its copy was OOMKilled at 768Mi on 2026-12-19 with the default four
+# gunicorn workers. Two keeps some parallelism without four model copies.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: libretranslate
+spec:
+  template:
+    spec:
+      containers:
+      - name: libretranslate
+        env:
+        - name: "LT_THREADS"
+          value: "2"

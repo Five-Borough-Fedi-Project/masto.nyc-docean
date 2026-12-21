@@ -63,8 +63,9 @@ deployments=$(k get deploy -l "$SELECTOR" -o name)
 [ -n "$deployments" ] || { echo "No deployments match ${SELECTOR}." >&2; exit 1; }
 
 if [ "$action" = "prepare" ]; then
+  # The scheduler lives in mastodon-sidekiq-bulk (not bulk-extra), so match it exactly.
   deployments=$(k get deploy -l "$SELECTOR" -o name \
-    | grep -v 'sidekiq-sched' || true)
+    | grep -vx 'deployment.apps/mastodon-sidekiq-bulk' || true)
 fi
 
 echo "affects:  $(echo "$deployments" | sed 's|deployment.apps/||' | tr '\n' ' ')"
