@@ -79,7 +79,18 @@ spec:
           value: "1"
         - name: "LT_DISABLE_FILES_TRANSLATION"
           value: "true"
+        # English plus New York City's Local Law 30 designated languages:
+        # Spanish, Chinese (Simplified and Traditional), Russian, Bengali,
+        # Korean, Arabic, Urdu, French and Polish. Haitian Creole, the eleventh,
+        # has no Argos model. These are LibreTranslate's API codes; an unknown
+        # code raises ValueError at boot and the pod will not start.
+        #
+        # This only filters what gets installed. Runtime serves everything that
+        # is installed, which is why the models volume was replaced in the same
+        # change: a volume still holding all 100 packages would keep serving them.
+        - name: "LT_LOAD_ONLY"
+          value: "en,es,zh-Hans,zh-Hant,ru,bn,ko,ar,ur,fr,pl"
       volumes:
       - name: models
         persistentVolumeClaim:
-          claimName: libretranslate-models
+          claimName: libretranslate-models-nyc
