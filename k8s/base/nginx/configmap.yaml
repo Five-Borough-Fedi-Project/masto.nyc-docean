@@ -3,6 +3,9 @@ kind: ConfigMap
 metadata:
   name: masto-nginx-config-prd
   namespace: mastodon
+  annotations:
+    # Its config uses $variables; keep Flux substitution off it.
+    kustomize.toolkit.fluxcd.io/substitute: disabled
 data:
   nginx.conf: |
     pid        /tmp/nginx.pid;

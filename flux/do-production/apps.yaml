@@ -25,3 +25,11 @@ spec:
   sourceRef:
     kind: GitRepository
     name: flux-system
+  # Per-cluster values for ${...} placeholders in the shared manifests, so the
+  # base needs no patches. Objects whose own scripts use ${...} opt out with
+  # the annotation kustomize.toolkit.fluxcd.io/substitute: disabled.
+  postBuild:
+    substitute:
+      # mastodon-web memory, warm standby behind the Cloudflare load balancer.
+      WEB_MEM_REQUEST: "640Mi"
+      WEB_MEM_LIMITS: '{"memory": "1280Mi"}'

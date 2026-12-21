@@ -22,3 +22,11 @@ spec:
   sourceRef:
     kind: GitRepository
     name: flux-system
+  # Per-cluster values for ${...} placeholders in the shared manifests, so the
+  # base needs no patches. Objects whose own scripts use ${...} opt out with
+  # the annotation kustomize.toolkit.fluxcd.io/substitute: disabled.
+  postBuild:
+    substitute:
+      # mastodon-web memory, the primary: two Puma workers, measured 1166-1304Mi each; no limit.
+      WEB_MEM_REQUEST: "1536Mi"
+      WEB_MEM_LIMITS: '{}'

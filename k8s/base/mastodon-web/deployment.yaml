@@ -27,6 +27,19 @@ spec:
         app.kubernetes.io/part-of: rails
     spec:
       priorityClassName: masto-critical
+      # Spread replicas across nodes: large's two, and the HPA's second pod on
+      # do-production. ScheduleAnyway rather than DoNotSchedule: a replica
+      # running beside its twin still beats one that will not start because
+      # the only other node is cordoned.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: mastodon
+              app.kubernetes.io/instance: mastodon
+              app.kubernetes.io/component: web
       serviceAccountName: mastodon
       securityContext:
         fsGroup: 991
@@ -51,13 +64,16 @@ spec:
           # pod (430-490Mi). The limit leaves room for a failover's growth;
           # past it the HPA's second pod is the answer, not more memory. Not
           # yet measured under failover load: revisit after the first one.
-          # large overrides all of this in its patch-web.yaml.
+          #
+          # The values are per cluster, filled in by Flux postBuild.substitute
+          # from flux/<cluster>/apps.yaml: DO 640Mi with a 1280Mi limit, large
+          # (the primary, two workers) 1536Mi and no limit. WEB_MEM_LIMITS is a
+          # YAML map because "no limit" is an empty one, not a value.
           resources:
             requests:
-              memory: "640Mi"
+              memory: "${WEB_MEM_REQUEST}"
               cpu: "200m"
-            limits:
-              memory: "1280Mi"
+            limits: ${WEB_MEM_LIMITS}
           image: "ghcr.io/mastodon/mastodon:v4.7.0"
           imagePullPolicy: IfNotPresent
           command:
@@ -69,8 +85,12 @@ spec:
           envFrom:
           - secretRef:
               name: mastodon-env-secret
+          # Only do-production has this one: it splits the database endpoints
+          # out (VPC private hostnames that do not resolve from large, which
+          # carries them in mastodon-env-secret instead).
           - secretRef:
               name: mastodon-env-tf
+              optional: true
           # Per-cluster tuning (WEB_CONCURRENCY), generated in each cluster
           # overlay's kustomization.yaml.
           - configMapRef:

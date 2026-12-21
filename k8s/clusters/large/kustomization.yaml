@@ -29,11 +29,12 @@ resources:
   - cloudflared-config.yaml
   - pdb-web.yaml
   - sidekiq-exporter.yaml
-patches:
-  - path: patch-web.yaml
-    target:
-      kind: Deployment
-      name: mastodon-web
+# large serves the normal web traffic, so it runs two web replicas where
+# do-production keeps one standby under an HPA. Memory is per cluster through
+# Flux substitution: see flux/large/apps.yaml.
+replicas:
+  - name: mastodon-web
+    count: 2
 configMapGenerator:
   # Per-cluster tuning, read by the base deployments through envFrom.
   # large is the primary: Puma's default two workers, and two LibreTranslate
