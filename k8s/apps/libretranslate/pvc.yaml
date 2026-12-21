@@ -17,16 +17,22 @@
 # cannot move if that node goes away. That is acceptable for a service that is
 # optional by design, and mastodon-large has an nfs class if it ever stops being.
 #
-# 15Gi against 9.64GB today. Argos adds languages over time and resizing a bound
-# PVC is more work than over-asking once.
+# Replaced 2026-12-21 when LT_LOAD_ONLY cut the set to English plus NYC's Local
+# Law 30 languages. A new claim rather than the old one, because LT_LOAD_ONLY
+# only filters installs and the old volume held all 100 packages, which would
+# have kept being served. Flux prunes the old claim; the volumes are Delete
+# policy and held only re-downloadable models.
+#
+# 5Gi: the old claim was sized at 15Gi for all 100 packages (9.64GB), and this
+# set is about a fifth of the pairs. Over-asked rather than measured.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: libretranslate-models
+  name: libretranslate-models-nyc
   namespace: mastodon
 spec:
   accessModes:
     - ReadWriteOnce
   resources:
     requests:
-      storage: 15Gi
+      storage: 5Gi

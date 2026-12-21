@@ -1,7 +1,7 @@
 ---
 # Source: mastodon/templates/deployment-sidekiq.yaml
 #
-# Latency-sensitive queues: inbound federation, outbound delivery, and the default queue that carries user-facing work.
+# Latency-sensitive queues: the default queue that carries user-facing work, outbound delivery, inbound federation, and mail.
 #
 # Consolidated 2026-09-04. Seven single-queue deployments each booted a full
 # Rails app, and the least busy of them still used 417Mi, so the process
@@ -90,12 +90,18 @@ spec:
             - sidekiq
             - -c
             - "25"
+            # Upstream's order and weights (config/sidekiq.yml in mastodon/mastodon):
+            # local users' work first, then outbound, then inbound federation, then
+            # mail. Mailers moved here from bulk so sign-up and password emails do
+            # not wait behind pull-queue fan-outs.
             - -q
-            - "ingress,10"
+            - "default,8"
             - -q
             - "push,6"
             - -q
-            - "default,8"
+            - "ingress,4"
+            - -q
+            - "mailers,2"
           envFrom:
           - secretRef:
               name: mastodon-env-secret
