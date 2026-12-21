@@ -2,7 +2,9 @@
 # This is the path Flux will reconcile.
 #
 # base/ holds what both clusters run. The base values are do-production's, so
-# this overlay needs no patches; large/ patches instead.
+# this overlay needs no patches; large/ patches instead. The one exception is
+# web-standby/, which makes this cluster's web pod a single-process standby
+# with an HPA.
 #
 # Not referenced on purpose:
 #   ../../migrate            one-shot Jobs a human runs during an upgrade
@@ -23,6 +25,8 @@ resources:
   - ../../apps/cronjobs
   - ../../apps/debug
   - cloudflared
+components:
+  - web-standby
 images:
   - name: ghcr.io/mastodon/mastodon
     newTag: v5.0.4

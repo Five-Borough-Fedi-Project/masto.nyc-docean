@@ -1,0 +1,34 @@
+# One standby pod normally; a second when a failover keeps it busy.
+# CPU is the signal because an idle standby sits at a few millicores and a
+# failover drives it hard, so there is no ambiguity in between. Uses
+# metrics-server, which this cluster already runs.
+#
+# The Deployment's replicas field is removed in this overlay so Flux and the
+# HPA do not fight over it. scale_for_upgrade.sh fill restores minReplicas,
+# because an HPA does nothing for a deployment scaled to 0.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: mastodon-web
+  namespace: mastodon
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: mastodon-web
+  minReplicas: 1
+  maxReplicas: 2
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 60
+    # Failovers here have lasted minutes; hold the second pod long enough
+    # that a flapping origin does not boot Rails over and over.
+    scaleDown:
+      stabilizationWindowSeconds: 900
