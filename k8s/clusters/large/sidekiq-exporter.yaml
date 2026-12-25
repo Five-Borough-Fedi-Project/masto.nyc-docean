@@ -1,0 +1,79 @@
+# Sidekiq stats as Prometheus metrics: queue sizes, queue latency (age of the
+# oldest job), busy threads per process, processed/failed, retries, dead.
+# The same numbers as the /sidekiq dashboard, without an admin session.
+#
+# Sidekiq itself runs on do-production. This lives on large because large has
+# memory to spare and do-production does not: it only reads the shared Valkey,
+# over the same public endpoint and IP allowlist the web tier here already
+# uses. It polls on scrape, so the extra latency of that path does not matter.
+#
+# Read it without port-forward or exec:
+#   kubectl --context=lab get --raw \
+#     /api/v1/namespaces/mastodon/services/sidekiq-exporter:9292/proxy/metrics
+#
+# Not critical: if large is down, nothing but these metrics stops.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sidekiq-exporter
+  namespace: mastodon
+  labels:
+    app: sidekiq-exporter
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: sidekiq-exporter
+  template:
+    metadata:
+      labels:
+        app: sidekiq-exporter
+    spec:
+      priorityClassName: masto-low
+      containers:
+      - name: sidekiq-exporter
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: [ALL]
+        image: docker.io/strech/sidekiq-prometheus-exporter:0.5.0@sha256:a69e4acc2205a0a68ad74aa80f22a4de3b6f7682a0ad9e111f8ed7ea14fadc89
+        # Not yet measured; a small Ruby/Rack process. Revisit after a week.
+        resources:
+          requests:
+            memory: "64Mi"
+            cpu: "10m"
+          limits:
+            memory: "256Mi"
+        env:
+        - name: REDIS_URL
+          valueFrom:
+            secretKeyRef:
+              name: mastodon-env-secret
+              key: REDIS_URL
+        ports:
+        - name: metrics
+          containerPort: 9292
+        # A socket check, not /metrics: every hit on /metrics queries Valkey.
+        readinessProbe:
+          tcpSocket:
+            port: metrics
+          periodSeconds: 10
+        livenessProbe:
+          tcpSocket:
+            port: metrics
+          periodSeconds: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sidekiq-exporter
+  namespace: mastodon
+  labels:
+    app: sidekiq-exporter
+spec:
+  selector:
+    app: sidekiq-exporter
+  ports:
+  - name: metrics
+    port: 9292
+    targetPort: metrics

@@ -17,7 +17,9 @@ credentials and belongs in SOPS, which phase 4 covers.
 
 | | large | do-production |
 |---|---|---|
-| web replicas | 2 | 1, fallback |
+| web replicas | 2 | 1 standby, HPA up to 2 |
+| web memory | 1536Mi request, no limit | 640Mi request, 1280Mi limit |
+| per-cluster values | `postBuild.substitute` in `flux/large/apps.yaml`, `configMapGenerator` in `kustomization.yaml` | the same, under `do-production` |
 | tunnel | `masto-nyc-large` | `masto-nyc`, `masto-nyc-small` |
 | tunnel secret | `tunnel-credentials-large` | `tunnel-credentials`, `tunnel-credentials-small` |
 | env sources | `mastodon-env-secret` | `mastodon-env-secret` and `mastodon-env-tf` |

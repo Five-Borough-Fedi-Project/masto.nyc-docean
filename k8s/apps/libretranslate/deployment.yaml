@@ -62,6 +62,11 @@ spec:
             port: 5000
           periodSeconds: 30
           timeoutSeconds: 10
+        # Per-cluster tuning (LT_THREADS), generated in each cluster overlay's
+        # kustomization.yaml.
+        envFrom:
+        - configMapRef:
+            name: libretranslate-tuning
         env:
         - name: "LT_HOST"
           value: "0.0.0.0"
@@ -71,7 +76,20 @@ spec:
           value: "true"
         - name: "LT_SSL"
           value: "False"
+        - name: "LT_DISABLE_FILES_TRANSLATION"
+          value: "true"
+        # English plus New York City's Local Law 30 designated languages:
+        # Spanish, Chinese (Simplified and Traditional), Russian, Bengali,
+        # Korean, Arabic, Urdu, French and Polish. Haitian Creole, the eleventh,
+        # has no Argos model. These are LibreTranslate's API codes; an unknown
+        # code raises ValueError at boot and the pod will not start.
+        #
+        # This only filters what gets installed. Runtime serves everything that
+        # is installed, which is why the models volume was replaced in the same
+        # change: a volume still holding all 100 packages would keep serving them.
+        - name: "LT_LOAD_ONLY"
+          value: "en,es,zh-Hans,zh-Hant,ru,bn,ko,ar,ur,fr,pl"
       volumes:
       - name: models
         persistentVolumeClaim:
-          claimName: libretranslate-models
+          claimName: libretranslate-models-nyc

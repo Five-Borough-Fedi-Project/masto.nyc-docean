@@ -9,7 +9,9 @@ metadata:
     app.kubernetes.io/name: mastodon
     app.kubernetes.io/instance: mastodon
 spec:
-  replicas: 1
+  # No replicas field: on do-production the HPA in
+  # k8s/clusters/do-production/web-hpa.yaml owns the count, and a value here
+  # would have Flux resetting it. large sets its own count in patch-web.yaml.
   selector:
     matchLabels:
       app.kubernetes.io/name: mastodon
@@ -25,6 +27,19 @@ spec:
         app.kubernetes.io/part-of: rails
     spec:
       priorityClassName: masto-critical
+      # Spread replicas across nodes: large's two, and the HPA's second pod on
+      # do-production. ScheduleAnyway rather than DoNotSchedule: a replica
+      # running beside its twin still beats one that will not start because
+      # the only other node is cordoned.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: mastodon
+              app.kubernetes.io/instance: mastodon
+              app.kubernetes.io/component: web
       serviceAccountName: mastodon
       securityContext:
         fsGroup: 991
@@ -39,25 +54,26 @@ spec:
             allowPrivilegeEscalation: false
             capabilities:
               drop: [ALL]
-          # No memory limit, on purpose.
+          # do-production's web pod is a warm standby behind the Cloudflare
+          # load balancer, serving only when large fails over. Puma runs in
+          # single mode (WEB_CONCURRENCY=0, from web-tuning), one process instead of two
+          # forked workers plus a master, which held ~1000Mi while serving
+          # almost nothing.
           #
-          # Puma grows over a long run and drops back on restart: 814Mi here
-          # against 1166Mi and 1189Mi on large, and it has been seen above
-          # 1100Mi on do-production before a restart reclaimed 808Mi. A limit
-          # has to sit above the real peak, and nothing in this cluster has
-          # recorded a peak. The metrics pipeline that could have was
-          # BetterStack's vector, which is being removed, and it shipped logs
-          # rather than retained series anyway.
+          # Single-mode Rails should boot at about the size of a fresh sidekiq
+          # pod (430-490Mi). The limit leaves room for a failover's growth;
+          # past it the HPA's second pod is the answer, not more memory. Not
+          # yet measured under failover load: revisit after the first one.
           #
-          # A limit guessed too low does not degrade the web tier, it OOMKills
-          # it, which is worse than the unbounded growth it would be guarding
-          # against. Until something here retains history, the protection comes
-          # from the request being honest and from masto-critical putting this
-          # pod last in the eviction order.
+          # The values are per cluster, filled in by Flux postBuild.substitute
+          # from flux/<cluster>/apps.yaml: DO 640Mi with a 1280Mi limit, large
+          # (the primary, two workers) 1536Mi and no limit. WEB_MEM_LIMITS is a
+          # YAML map because "no limit" is an empty one, not a value.
           resources:
             requests:
-              memory: "1024Mi"
+              memory: "${WEB_MEM_REQUEST}"
               cpu: "200m"
+            limits: ${WEB_MEM_LIMITS}
           image: "ghcr.io/mastodon/mastodon:v4.7.0"
           imagePullPolicy: IfNotPresent
           command:
@@ -69,8 +85,16 @@ spec:
           envFrom:
           - secretRef:
               name: mastodon-env-secret
+          # Only do-production has this one: it splits the database endpoints
+          # out (VPC private hostnames that do not resolve from large, which
+          # carries them in mastodon-env-secret instead).
           - secretRef:
               name: mastodon-env-tf
+              optional: true
+          # Per-cluster tuning (WEB_CONCURRENCY), generated in each cluster
+          # overlay's kustomization.yaml.
+          - configMapRef:
+              name: web-tuning
           env:
             - name: "PORT"
               value: "3000"

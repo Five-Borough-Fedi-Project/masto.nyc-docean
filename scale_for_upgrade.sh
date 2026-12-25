@@ -63,8 +63,9 @@ deployments=$(k get deploy -l "$SELECTOR" -o name)
 [ -n "$deployments" ] || { echo "No deployments match ${SELECTOR}." >&2; exit 1; }
 
 if [ "$action" = "prepare" ]; then
+  # The scheduler lives in mastodon-sidekiq-bulk (not bulk-extra), so match it exactly.
   deployments=$(k get deploy -l "$SELECTOR" -o name \
-    | grep -v 'sidekiq-sched' || true)
+    | grep -vx 'deployment.apps/mastodon-sidekiq-bulk' || true)
 fi
 
 echo "affects:  $(echo "$deployments" | sed 's|deployment.apps/||' | tr '\n' ' ')"
@@ -85,6 +86,14 @@ case "$action" in
     echo "Resuming Flux. It restores the replica counts from git."
     flux --context="$context" resume kustomization apps
     flux --context="$context" reconcile kustomization apps --with-source
+    # A deployment under an HPA has no replica count in git, so Flux leaves it
+    # at 0, and an HPA does not scale up from 0. Put it back to minReplicas.
+    for pair in $(k get hpa -o jsonpath='{range .items[*]}{.spec.scaleTargetRef.name}={.spec.minReplicas}{"\n"}{end}'); do
+      name=${pair%=*}; min=${pair#*=}
+      if [ "$(k get deploy "$name" -o jsonpath='{.spec.replicas}')" = "0" ]; then
+        k scale "deploy/$name" --replicas="$min"
+      fi
+    done
     echo
     k get deploy -l "$SELECTOR"
     ;;

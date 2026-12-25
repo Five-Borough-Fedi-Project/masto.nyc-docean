@@ -1,7 +1,10 @@
 ---
 # Source: mastodon/templates/deployment-sidekiq.yaml
 #
-# Throughput queues: backfill, FASP, and mail. Slower work that must not compete with user-facing jobs.
+# Throughput queues: pull, the scheduler, and FASP. Slower work that must not compete with user-facing jobs.
+#
+# Carries the scheduler since 2026-12-21. Its own pod used ~520Mi to keep ~0.2
+# threads busy. MUST stay at replicas: 1.
 #
 # Consolidated 2026-09-04. Seven single-queue deployments each booted a full
 # Rails app, and the least busy of them still used 417Mi, so the process
@@ -90,12 +93,17 @@ spec:
             - sidekiq
             - -c
             - "25"
+            # Unweighted, in upstream's order. scheduler runs here and nowhere
+            # else: Mastodon's docs say it must never run in more than one
+            # process, and listened_queues_only means only a process listening on
+            # it runs the schedule. Keep this deployment at exactly one replica;
+            # scale mastodon-sidekiq-bulk-extra instead.
             - -q
-            - "pull,4"
+            - "pull"
             - -q
-            - "fasp,8"
+            - "scheduler"
             - -q
-            - "mailers,2"
+            - "fasp"
           envFrom:
           - secretRef:
               name: mastodon-env-secret

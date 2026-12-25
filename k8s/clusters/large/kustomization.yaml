@@ -1,7 +1,8 @@
 # mastodon-large, the bare-metal cluster. Apply with --context=lab.
 # Only the mastodon namespace on that cluster is in scope.
 #
-# Runs the web tier and its own tunnel. Everything else, streaming, sidekiq and
+# Runs the web tier, its own tunnel, and a read-only Sidekiq metrics exporter.
+# Everything else, streaming, sidekiq and
 # the cronjobs, stays on do-production.
 #
 # This cluster has memory to spare and is not reliable enough to be the only
@@ -27,11 +28,23 @@ resources:
   - cloudflared.yaml
   - cloudflared-config.yaml
   - pdb-web.yaml
-patches:
-  - path: patch-web.yaml
-    target:
-      kind: Deployment
-      name: mastodon-web
+  - sidekiq-exporter.yaml
+# large serves the normal web traffic, so it runs two web replicas where
+# do-production keeps one standby under an HPA. Memory is per cluster through
+# Flux substitution: see flux/large/apps.yaml.
+replicas:
+  - name: mastodon-web
+    count: 2
+configMapGenerator:
+  # Per-cluster tuning, read by the base deployments through envFrom.
+  # large is the primary: Puma's default two workers, and two LibreTranslate
+  # workers (four were OOMKilled at 768Mi on 2026-12-19).
+  - name: web-tuning
+    literals:
+      - WEB_CONCURRENCY=2
+  - name: libretranslate-tuning
+    literals:
+      - LT_THREADS=2
 images:
   - name: ghcr.io/mastodon/mastodon
     newTag: v5.0.4
