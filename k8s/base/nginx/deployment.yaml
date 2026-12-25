@@ -9,6 +9,10 @@ spec:
       app.kubernetes.io/name: nginx
   template:
     metadata:
+      # nginx.conf comes from a plain ConfigMap, which a running pod never
+      # rereads. Bump this when configmap.yaml changes so Flux rolls the pods.
+      annotations:
+        masto.nyc/nginx-config-rev: "2026-12-20-canonical-link"
       labels:
         app.kubernetes.io/name: nginx
     spec:
